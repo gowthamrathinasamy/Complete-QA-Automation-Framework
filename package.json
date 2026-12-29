@@ -3,7 +3,11 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
-  "scripts": {},
+  "scripts": {
+    "test:security": "node scripts/runSecurityTests.cjs",
+    "test:security:demo": "playwright test tests/security/security-demo.spec.js --project=chromium",
+    "test:security:unit": "node --test tests/security/securityChecks.unit.cjs"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",

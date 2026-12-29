@@ -1,0 +1,31 @@
+{
+  "targets": [
+    {
+      "name": "Example read-only search page",
+      "url": "https://test.example.invalid/search",
+      "queryParams": ["q"],
+      "inputs": [
+        {
+          "name": "search",
+          "selector": "input[type='search']",
+          "checks": ["sql", "xss", "validation"]
+        }
+      ],
+      "api": [
+        {
+          "name": "search API",
+          "url": "https://test.example.invalid/api/search",
+          "method": "GET",
+          "queryParams": ["q"]
+        }
+      ],
+      "accessControl": {
+        "expectedDenied": {
+          "statusCodes": [401, 403],
+          "urlPattern": "/login",
+          "selector": "form#login"
+        }
+      }
+    }
+  ]
+}
