@@ -142,3 +142,48 @@ The demo site documents five seeded defects for `buggy_user`. Running the catalo
 - `xlsx` 0.18.5 has a high-severity advisory (prototype pollution and ReDoS) with no fix on npm. The risk is in parsing untrusted workbooks; this project reads only its own test data.
 - The updated GitHub Actions workflow has not been run.
 - The security runner still uses `page.waitForTimeout`, and XSS markup detection is still whole-document.
+
+## Phase 3: API automation
+
+Completed 31 Dec 2026. No database, AI, or k6 work was added.
+
+### Changes
+
+- `services/practice-api/practiceqa-api.mjs`: third-party practice API, version 1.0.1, MIT, unmodified. SHA-256 `470d9b1eb4c531fcbf516230182de221c4e7cc46694375305f46fc1a44353be3`, matching the publisher's page. The source was read before use: it makes no outbound calls and writes no files.
+- `services/practice-api/startPracticeApi.js`: starts a private instance on a free loopback port with an adjustable clock.
+- `fixtures/apiTest.js`, `utils/api/shopApiClient.js`, `utils/api/openApiContract.js`: fixtures, client, and OpenAPI response validation.
+- `tests/api/`: 67 tests for authentication, product CRUD, search and paging, orders, users, and resilience.
+- `tests/ui/cart.spec.js`: one new test compares the cart totals with the demo shop's pricing API.
+- `playwright.config.js`: new `api` project. API specs are excluded from the browser projects.
+- `package.json`: added `test:api`, and `ajv` and `ajv-formats` as development dependencies.
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| API suite | 67 passed, 0 failed (2.5s) |
+| API suite with the 8 seeded bugs on | 11 failed, 56 passed, as intended |
+| Full run, clean copy after `npm ci`, no `.env` | 150 passed, 0 failed (2.3m) |
+| Security unit tests, clean copy | 10 passed, 0 failed |
+| Default list with `SECURITY_TESTS=true` | 0 live security tests listed |
+| Live security list with the opt-in and example manifest | 40 tests each on Chromium and WebKit, none on other projects |
+
+### Seeded bugs and the tests that catch them
+
+| Bug | Caught by |
+| --- | --- |
+| B1 wrong status on create | product CRUD, boundary values |
+| B2 invalid prices accepted | create rejects price 0 and -1 |
+| B3 paging repeats an item | paging returns every product exactly once |
+| B4 user list leaks passwords | admin user list, through the schema check |
+| B5 another customer's order is readable | cross-customer order access |
+| B6 wrong order total | placing and cancelling an order |
+| B7 expired tokens still work | token expiry |
+| B8 descending sort ignored | sorting by price and rating |
+
+### Remaining limitations
+
+- The API is a practice service with in-memory data. It has no database, so Phase 4 needs its own store.
+- The one-second response check is a coarse guard on a local server, not a performance test.
+- The OpenAPI document comes from the same service it describes, so an incorrect change made to both would not be detected by the schema check alone.
+- The `xlsx` advisory from Phase 2 is still open.

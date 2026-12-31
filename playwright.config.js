@@ -14,9 +14,13 @@ if (liveSecurityRequested) {
   delete process.env.SECURITY_TESTS;
 }
 
+const LIVE_SECURITY_SPEC = "**/security.spec.js";
+// API specs need no browser, so they run once in their own project.
+const API_SPECS = "**/tests/api/**";
+const desktopIgnore = liveSecurityRequested ? [API_SPECS] : [API_SPECS, LIVE_SECURITY_SPEC];
+
 module.exports = defineConfig({
   testDir: "./tests",
-  testIgnore: liveSecurityRequested ? undefined : ["**/security.spec.js"],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -37,22 +41,28 @@ module.exports = defineConfig({
   },
   projects: [
     {
+      name: "api",
+      testMatch: ["**/tests/api/**/*.spec.js"],
+    },
+    {
       name: "chromium",
+      testIgnore: desktopIgnore,
       use: { ...devices["Desktop Chrome"] },
     },
     {
       name: "firefox",
       // Live probes stay on Chromium and WebKit so another browser does not add scan traffic.
-      testIgnore: ["**/security.spec.js"],
+      testIgnore: [API_SPECS, LIVE_SECURITY_SPEC],
       use: { ...devices["Desktop Firefox"] },
     },
     {
       name: "webkit",
+      testIgnore: desktopIgnore,
       use: { ...devices["Desktop Safari"] },
     },
     {
       name: "mobile-chrome",
-      testMatch: ["**/ui/**/*.spec.js"],
+      testMatch: ["**/tests/ui/**/*.spec.js"],
       use: { ...devices["Pixel 7"] },
     },
   ],

@@ -1,6 +1,7 @@
 const { customerTest: test, expect } = require("../../fixtures/test");
 
 const PRODUCT = "Aurora Wireless Headphones";
+const PRODUCT_ID = "p1";
 const TAX_RATE = 0.08;
 
 function expectConsistentTotals(totals) {
@@ -49,6 +50,23 @@ test.describe("Shopping cart", { tag: ["@ui", "@regression"] }, () => {
     expect(totals.subtotal).toBe(unitPrice);
     expect(totals.discount).toBe(Math.round(unitPrice * 0.1));
     expectConsistentTotals(totals);
+  });
+
+  test("cart totals match the pricing API", { tag: "@api" }, async ({ cartPage, request }) => {
+    await cartPage.increaseQuantity(PRODUCT);
+    await expect(cartPage.quantity(PRODUCT)).toHaveText("2");
+    await cartPage.applyCoupon("SAVE10");
+    await expect(cartPage.discount).toBeVisible();
+
+    const response = await request.post("/api/shop/quote", {
+      data: { items: [{ id: PRODUCT_ID, qty: 2 }], coupon: "SAVE10" },
+    });
+    expect(response.status()).toBe(200);
+    const quote = await response.json();
+    const quoted = Object.fromEntries(
+      ["subtotal", "discount", "shipping", "tax", "total"].map((key) => [key, Math.round(quote[key] * 100)]),
+    );
+    expect(await cartPage.totalsInCents()).toEqual(quoted);
   });
 
   test("unknown coupon is rejected and totals stay the same", async ({ cartPage }) => {

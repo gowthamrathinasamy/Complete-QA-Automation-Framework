@@ -1,6 +1,6 @@
 # Complete QA Automation Framework
 
-Playwright and JavaScript framework for UI testing of a demo shop (login, catalogue, and cart) and an opt-in security module. The project stays on CommonJS and Playwright 1.66.0.
+Playwright and JavaScript framework for UI testing of a demo shop (login, catalogue, and cart), REST API testing against a bundled local service, and an opt-in security module. The project stays on CommonJS and Playwright 1.66.0.
 
 A fresh clone can install dependencies and run the UI and local security demo without a private `.env`, workbook, or credentials. Live security probes stay off until you explicitly run them against an allowlisted origin.
 
@@ -11,13 +11,16 @@ A fresh clone can install dependencies and run the UI and local security demo wi
 - Catalogue tests for search, category filter, and price sorting
 - Cart tests for quantity, tax, totals, valid and invalid coupons, and removal
 - Session tests for the signed-out route guard and logout
+- API tests for product CRUD, token authentication, roles, orders, search, and paging, with negative and boundary cases
+- Response validation against the API's OpenAPI document with Ajv
+- A cart test that compares the totals on screen with the shop's pricing API
 - Page Objects for login, products, and cart, supplied through shared fixtures
 - Chromium, Firefox, WebKit, and mobile Chrome (Pixel 7 emulation) projects
 - HTML and JUnit reports, with a screenshot, video, trace, and browser error log kept for each failure
 - Security unit tests, a local XSS demo, and a separate live scan command
 - GitHub Actions workflow that runs `npx playwright test` on push and pull request
 
-API CRUD, database checks, Jenkins, Allure, k6, and AI evaluation are not in this repository.
+Database checks, Jenkins, Allure, k6, and AI evaluation are not in this repository.
 
 ## Setup
 
@@ -63,11 +66,32 @@ test("cart starts empty", async ({ cartPage }) => {
 });
 ```
 
+## API tests
+
+The API specs run against `services/practice-api/practiceqa-api.mjs`, a small shop API by PracticeQAAutomation, included unmodified (version 1.0.1) under the MIT licence in its header. It needs no separate start, internet access, or browser.
+
+`fixtures/apiTest.js` gives every test its own API instance on a free loopback port, so tests can change data in parallel. It provides:
+
+- `anonymousApi`, `customerApi`, `otherCustomerApi`, and `adminApi`: clients from `utils/api/shopApiClient.js`, already signed in where needed. Each method returns the raw response.
+- `contract.check(response, "GET /api/products/{id}")`: fails if the status is not documented for that operation or the body does not match its schema.
+- `practiceApi.advanceClock(seconds)`: moves the server clock, so token expiry and login lockout are tested without waiting.
+
+```bash
+npm run test:api
+```
+
+The API has a mode with 8 seeded bugs. Use it to confirm that the tests detect real defects; this run is expected to fail:
+
+```bash
+API_BUGGY=true npm run test:api
+```
+
 ## Commands
 
 ```bash
 npm test                      # all projects
 npm run test:ui               # UI specs only
+npm run test:api              # API specs only, runs offline
 npm run test:smoke            # tests tagged @smoke
 npm run test:regression       # tests tagged @regression
 npm run test:mobile           # Pixel 7 emulation
@@ -77,7 +101,7 @@ npm run report                # open the last HTML report
 npx playwright test --project=firefox
 ```
 
-`npm test` runs the UI specs on all four projects and the local security demo on the three desktop browsers. It does not run live security probes, even if `.env` sets `SECURITY_TESTS`.
+`npm test` runs the API specs once, the UI specs on all four browser projects, and the local security demo on the three desktop browsers. It does not run live security probes, even if `.env` sets `SECURITY_TESTS`.
 
 The UI tests need internet access because they run against a public demo site, so an outage or dropped connection there can fail a test. CI retries twice; local runs do not retry.
 
@@ -115,12 +139,15 @@ Payloads live in `utils/security/payloads.js`. Classification lives in `utils/se
 ## Layout
 
 ```text
-fixtures/test.js
+fixtures/            test.js for UI, apiTest.js for API
 tests/ui/            login, session, products, cart
+tests/api/           auth, products, product-search, orders, users, resilience
+services/practice-api/  bundled API and its launcher
 tests/security/
 pages/               loginPage, productsPage, cartPage
 utils/excelReader.js
 utils/money.js
+utils/api/           API client and OpenAPI contract check
 utils/security/
 config/env.js
 config/securityTargets.example.json
