@@ -1,0 +1,48 @@
+name: Performance
+# Separate from the regression tests on purpose. Runs on demand, weekly, and when the load tests
+# or the API they target change.
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Load profile
+        type: choice
+        options: [load, smoke, stress]
+        default: load
+  schedule:
+  - cron: "0 3 * * 1"
+  push:
+    branches: [ main, master ]
+    paths:
+    - performance/**
+    - scripts/runPerformance.cjs
+    - services/practice-api/**
+    - .github/workflows/performance.yml
+permissions:
+  contents: read
+jobs:
+  k6:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    env:
+      PROFILE: ${{ inputs.profile || 'load' }}
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-node@v7
+      with:
+        node-version: lts/*
+    - uses: grafana/setup-k6-action@v1
+      with:
+        k6-version: 2.4.0
+    - name: Check the test configuration
+      run: npm run test:perf:unit
+    - name: Confirm that a slow API is noticed
+      run: npm run test:perf -- slow-check
+    - name: Run the load profile
+      run: npm run test:perf -- "$PROFILE"
+    - uses: actions/upload-artifact@v7
+      if: ${{ !cancelled() }}
+      with:
+        name: performance-report
+        path: performance-results/
+        retention-days: 30

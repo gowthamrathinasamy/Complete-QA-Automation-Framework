@@ -300,3 +300,27 @@ Both flaky tests were UI tests on the public demo site.
 - The live limits, including 0.7 for semantic similarity, are starting points that have not been calibrated against a real model.
 - The output guard and the safety tests share the same detectors for secrets and personal data, so a pattern unknown to the detectors would be missed by both.
 - The 9 attacks are examples, not full coverage.
+
+## Phase 7: performance testing
+
+Implemented 31 Dec 2026. k6 is not installed on the development machine, so the tests run in GitHub Actions only. **They have not yet been executed by k6.** This section is to be updated after the first run.
+
+### Changes
+
+- `performance/`: one k6 script with smoke, load, and stress profiles, pass limits, and a report.
+- `scripts/runPerformance.cjs`: starts the practice API on a free loopback port, runs k6, and stops the API. Its `slow-check` run delays every response and succeeds only if the response-time limits are exceeded.
+- `.github/workflows/performance.yml`: a separate workflow with k6 2.4.0.
+- `.github/workflows/playwright.yml`: the checkout, setup-node, and upload-artifact actions were updated from v4 to v7, because v4 targets a deprecated Node.js version.
+
+### Checked without k6
+
+| Check | Result |
+| --- | --- |
+| Configuration and report unit tests | 3 passed, 0 failed |
+| Script logic against the practice API, with a stand-in for the k6 HTTP module | 43 requests, every check passed |
+| Runner with a stand-in for the k6 program | Slow API noticed: succeeds. Slow API not noticed: fails. k6 missing: clear message |
+
+### Remaining limitations
+
+- The API and k6 share one machine, so the figures are only useful for comparing runs.
+- The limits are initial values. They should be reviewed after several runs.

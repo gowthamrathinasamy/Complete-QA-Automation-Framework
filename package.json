@@ -10,6 +10,8 @@
     "test:ai:live": "node scripts/runAiLiveTests.cjs",
     "test:api": "playwright test --project=api",
     "test:db": "playwright test --project=db",
+    "test:perf": "node scripts/runPerformance.cjs",
+    "test:perf:unit": "node --test tests/performance/performance.unit.cjs",
     "test:smoke": "playwright test --grep @smoke",
     "test:regression": "playwright test --grep @regression",
     "test:mobile": "playwright test --project=mobile-chrome",

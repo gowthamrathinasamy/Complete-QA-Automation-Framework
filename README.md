@@ -14,6 +14,7 @@ A fresh clone can install dependencies and run the UI and local security demo wi
 - API tests for product CRUD, token authentication, roles, orders, search, and paging, with negative and boundary cases
 - Response validation against the API's OpenAPI document with Ajv
 - AI chatbot tests for answer quality, retrieval, hallucination, prompt injection, jailbreaks, personal data, memory, and latency
+- k6 performance tests with smoke, load, and stress profiles, run separately from the regression tests
 - MySQL tests that compare what an API reports with the stored rows, run in GitHub Actions
 - A cart test that compares the totals on screen with the shop's pricing API
 - Page Objects for login, products, and cart, supplied through shared fixtures
@@ -23,7 +24,7 @@ A fresh clone can install dependencies and run the UI and local security demo wi
 - Local security tests with seeded vulnerable pages, and a separate opt-in live scan command
 - GitHub Actions workflow on push and pull request, with one job for the main suite and one for MySQL
 
-Jenkins, Allure, and k6 are not in this repository.
+Jenkins and Allure are not in this repository.
 
 ## Setup
 
@@ -130,6 +131,26 @@ npm run test:ai:live
 
 This sends the test prompts to the provider and may cost money. `npm test` never calls a provider, even when these settings are present. Set `AI_EMBEDDING_MODEL` as well to measure semantic similarity. Results are written to `test-results/ai-evaluation.md`.
 
+## Performance tests
+
+`performance/` holds [k6](https://grafana.com/docs/k6/latest/) tests for the bundled practice API. Shoppers browse products, and customers place and cancel orders.
+
+| Profile | Traffic | Limits |
+| --- | --- | --- |
+| `smoke` | One user per journey, 10 seconds | Under 1% failed requests, 95% of responses within 200 ms, 99% within 500 ms |
+| `load` | About 170 requests per second for 1 minute | The same |
+| `stress` | Rising to about 1,900 requests per second over 2 minutes | Under 5% failed requests, 95% of responses within 1 second |
+
+They have their own GitHub Actions workflow, **Performance**, which runs on demand, weekly, and when the performance files change. Each run first slows the API down on purpose and confirms that the limits notice. With k6 installed they also run locally:
+
+```bash
+npm run test:perf -- load
+```
+
+The command starts the API itself, and the script refuses any address that is not on this computer. Because the API and k6 share one machine, the results show changes between runs; they do not predict how a deployed system would perform. Results are written to `performance-results/`.
+
+k6 accepts only ES modules, so this folder is the one exception to CommonJS.
+
 ## Commands
 
 ```bash
@@ -139,6 +160,8 @@ npm run test:ai               # chatbot specs with the mock model, runs offline
 npm run test:ai:live          # chatbot specs with a real model, may cost money
 npm run test:api              # API specs only, runs offline
 npm run test:db               # MySQL specs, skipped unless DB_HOST is set
+npm run test:perf -- load     # k6 load profile, needs k6
+npm run test:perf:unit        # checks of the k6 configuration, no k6 needed
 npm run test:smoke            # tests tagged @smoke
 npm run test:regression       # tests tagged @regression
 npm run test:mobile           # Pixel 7 emulation
@@ -202,6 +225,7 @@ tests/ui/            login, session, products, cart
 tests/api/           auth, products, product-search, orders, users, resilience
 tests/ai/            answer quality, safety, conversation, evaluators, provider adapter
 tests/db/            products, orders, integrity
+performance/         k6 script, profiles, and report
 services/practice-api/  bundled API and its launcher
 services/order-service/ MySQL-backed API and its schema
 services/support-bot/   RAG chatbot, mock model, and provider adapter
