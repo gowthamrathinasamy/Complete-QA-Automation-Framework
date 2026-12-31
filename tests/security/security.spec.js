@@ -17,7 +17,10 @@ const categoryPayloads = {
 };
 
 test.describe("Opt-in security checks", () => {
-  test.skip(!securityEnabled, "Set SECURITY_TESTS=true and configure authorized targets to enable security scans.");
+  test.skip(
+    !securityEnabled,
+    "Live security scans stay off until npm run test:security:live is used with an allowlist and target manifest.",
+  );
   if (!securityEnabled) {
     test("security scans are disabled by default", async () => {});
   }

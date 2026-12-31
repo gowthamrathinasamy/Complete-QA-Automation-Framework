@@ -1,0 +1,144 @@
+# Framework audit
+
+Audit date: 31 Dec 2026. Phase 1 updated the same repository after the audit. No API, MySQL, AI, k6, or Allure work was added.
+
+## Original findings
+
+The repository was a Playwright 1.66.0 JavaScript project with one login spec, one login page object, an Excel reader, and a real security module. `package.json` set `"type": "commonjs"`, while `playwright.config.js`, `pages/loginPage/loginPage.js`, and `utils/excelReader.js` used `import` / `export`. Playwright's loader accepted that syntax. Node did not.
+
+`npx playwright test --list` showed 92 tests: Chromium and WebKit each collected the login rows, the local XSS demo, and 40 live security probes. The live probes were collected because `.env` set `SECURITY_TESTS=true`.
+
+The login method did not assert anything. `isVisible()` was not awaited, so the success branch always ran. The `else (...)` block was not a condition, and the locked-user check did not call the function. A failed login could pass.
+
+Login data lived in gitignored `test-data/loginData/NovaShop_Users.xlsx`. A clean clone failed while loading `tests/ui/login.spec.js`. `.gitignore` ignored all of `/test-data`. `.env` was correctly ignored and held `URL`, `USERNAME`, `PASSWORD`, `SECURITY_TESTS`, and `SECURITY_ALLOWED_ORIGINS`. `USERNAME` and `PASSWORD` were unused.
+
+The security package itself was implemented: allowlisting, manifest validation, SQL error signatures, an XSS canary, input probes, access-control checks, redaction, unit tests, and a loopback demo. `npm run test:security:unit` passed 10 tests. There was no Jenkinsfile, no API suite, no database client, no fixtures, and no AI or k6 code. Firefox was commented out. The HTML reporter and trace-on-first-retry were configured. Screenshots and video were not. `.DS_Store` and `pages/.DS_Store` were tracked. The README claimed registration, cart, checkout, API CRUD, SQL, Jenkins, and scheduled CI that were not in the source.
+
+`pages/homePage/` was empty. The security runner still used `page.waitForTimeout`. XSS markup detection could match existing `onerror` or `onload` attributes in the whole document.
+
+## Changes implemented
+
+- Converted the config, login page, Excel reader, and new env helper to CommonJS.
+- Login now fills the form and asserts the outcome. Success requires the products or admin URL, a visible Log out button, and no login or lockout error. Locked login requires `Sorry, this user has been locked out.` and no authenticated URL. Invalid login requires the login error and no authenticated URL.
+- Added `test-data/loginData/NovaShop_Users.sample.xlsx` with public Nova Shop demo rows plus `invalid_user`. A missing workbook throws a path-specific error. `LOGIN_DATA_FILE` overrides the sample. The private workbook name stays gitignored.
+- Added `.env.example`. `APP_URL` is preferred. `URL` remains a fallback. If both are unset, the public shop URL is used.
+- `npx playwright test` and `npm test` ignore `tests/security/security.spec.js` unless the process is started with `SECURITY_LIVE_OPT_IN=true`. A `SECURITY_TESTS` value loaded from `.env` is removed for a normal run. `npm run test:security` and `npm run test:security:live` set that opt-in only after `loadSecurityConfig` accepts the allowlist and manifest.
+- Stopped tracking `.DS_Store` and `pages/.DS_Store`, and ignored `.DS_Store` everywhere.
+- Added `npm test` and `npm run test:ui`. Existing security scripts remain.
+
+Origin checks, payload rules, and the non-destructive POST gate were not relaxed.
+
+## Files
+
+Created:
+
+- `.env.example`
+- `config/env.js`
+- `docs/FRAMEWORK_AUDIT.md`
+- `test-data/loginData/NovaShop_Users.sample.xlsx`
+
+Modified:
+
+- `.gitignore`
+- `README.md`
+- `package.json`
+- `playwright.config.js`
+- `pages/loginPage/loginPage.js`
+- `utils/excelReader.js`
+- `tests/ui/login.spec.js`
+- `tests/security/security.spec.js` (skip message only)
+- `scripts/runSecurityTests.cjs`
+
+Removed from the Git index, not committed:
+
+- `.DS_Store`
+- `pages/.DS_Store`
+
+Not committed in this phase. `.env` and `config/securityTargets.json` remain untracked.
+
+## Commands and results
+
+Security unit tests, `npm run test:security:unit`:
+
+- 10 passed, 0 failed, 0 skipped
+- duration 233 ms
+
+Default list, `npx playwright test --list`, with the local `.env` still containing `SECURITY_TESTS=true`:
+
+- 14 tests in 2 files
+- `tests/security/security.spec.js` was not listed
+
+`npm test` against `https://www.practiceqaautomation.com/shop`:
+
+- 14 passed, 0 failed, in 16.2s
+- Chromium and WebKit each passed `demo_user` success, `slow_user` success, `admin_user` success, `buggy_user` success, `locked_user` locked, `invalid_user` invalid, and the local XSS demo
+
+`npm run test:security:demo`:
+
+- 1 passed, 0 failed, in 1.4s
+- Chromium only, loopback page
+
+Missing workbook:
+
+- `LOGIN_DATA_FILE=/tmp/missing-login-workbook.xlsx` threw `Login workbook not found at "/tmp/missing-login-workbook.xlsx"` and named the sample path and required columns
+
+Live command fail-closed check:
+
+- `SECURITY_ALLOWED_ORIGINS=` and a missing manifest path made `node scripts/runSecurityTests.cjs` throw `SECURITY_ALLOWED_ORIGINS is empty` and exit 1 before launching Playwright
+- Live probes were not executed
+
+An opt-in `--list` with `SECURITY_LIVE_OPT_IN=true` did show `tests/security/security.spec.js`. That was a list only.
+
+## Remaining limitations after Phase 1
+
+Recorded at the end of Phase 1. The Phase 2 section below supersedes items it closes.
+
+- Firefox and mobile projects are still commented out.
+- No screenshot or video capture. Trace is still only on the first retry, and local runs do not retry.
+- `pages/homePage/` is still empty. There is no registration, cart, checkout, API, or database suite.
+- Security scans still use `page.waitForTimeout`, and XSS markup detection is still whole-document.
+- The local security manifest, if present, is still the caller's private file and was not changed.
+- GitHub Actions still runs `npx playwright test` with no schedule and no browser matrix. It will now run the cloneable UI and demo suite, not live probes.
+
+## Phase 2: Playwright framework
+
+Completed 31 Dec 2026. No API, database, AI, or k6 work was added.
+
+### Changes
+
+- `fixtures/test.js`: `test` supplies the page objects. `customerTest` starts signed in through a worker-scoped login and in-memory `storageState`. Browser console errors, page errors, and failed requests are attached when a test fails, after `redactSecrets`.
+- `pages/productsPage/productsPage.js` and `pages/cartPage/cartPage.js`: new page objects.
+- `utils/money.js`: converts displayed prices to whole cents.
+- `utils/excelReader.js`: added `getCustomer()`.
+- `tests/ui/products.spec.js`, `tests/ui/cart.spec.js`, `tests/ui/session.spec.js`: new specs. `tests/ui/login.spec.js` uses the fixtures and Playwright tags.
+- `playwright.config.js`: Firefox and mobile Chrome projects, list or GitHub reporter plus HTML and JUnit, explicit timeouts, and screenshot, video, and trace kept on failure.
+- Firefox is excluded from the live security spec, so a live scan sends the same number of probes as before.
+- `.github/workflows/playwright.yml`: also uploads `test-results/junit.xml`.
+- `package.json`: added `test:smoke`, `test:regression`, `test:mobile`, and `report`. No dependency changed.
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| First full run, working folder | 74 passed, 1 failed of 75 |
+| WebKit catalogue specs repeated 6 times | 30 passed |
+| Final full run, clean copy after `npm ci`, no `.env` | 79 passed, 0 failed (2.0m) |
+| Security unit tests, clean copy | 10 passed, 0 failed |
+| Default list with `SECURITY_TESTS=true` | 0 live security tests listed |
+| Live command without an allowlist | Stopped with `SECURITY_ALLOWED_ORIGINS is empty` |
+
+The clean copy held only the files Git tracks or would add. It reused browsers already installed on the machine.
+
+The failure in the first run was on WebKit. A JavaScript file from the demo site failed with "The network connection was lost" and the product list never rendered. It did not recur.
+
+### Defect detection check
+
+The demo site documents five seeded defects for `buggy_user`. Running the catalogue and cart specs as that user on Chromium gave 4 failed and 7 passed. The failures match four seeded defects: case-sensitive search, ascending price sort, cart badge count, and tax after a coupon. The fifth, the order total, is in checkout and is not covered.
+
+### Remaining limitations
+
+- No checkout, order history, or store manager tests.
+- UI tests depend on a public site. CI retries twice; local runs do not retry.
+- `xlsx` 0.18.5 has a high-severity advisory (prototype pollution and ReDoS) with no fix on npm. The risk is in parsing untrusted workbooks; this project reads only its own test data.
+- The updated GitHub Actions workflow has not been run.
+- The security runner still uses `page.waitForTimeout`, and XSS markup detection is still whole-document.

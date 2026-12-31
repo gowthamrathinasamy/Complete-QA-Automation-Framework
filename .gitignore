@@ -1,4 +1,3 @@
-
 # Playwright
 node_modules/
 /test-results/
@@ -6,6 +5,13 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
-/test-data
+
+# Secrets and private local data
 .env
 /config/securityTargets.json
+/test-data/loginData/NovaShop_Users.xlsx
+/test-data/private/
+
+# OS files
+.DS_Store
+**/.DS_Store

@@ -1,12 +1,19 @@
 {
   "name": "complete-qa-automation-framework",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Playwright JavaScript QA framework for UI login coverage and opt-in security checks.",
+  "main": "playwright.config.js",
   "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test tests/ui",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:regression": "playwright test --grep @regression",
+    "test:mobile": "playwright test --project=mobile-chrome",
+    "report": "playwright show-report",
     "test:security": "node scripts/runSecurityTests.cjs",
     "test:security:demo": "playwright test tests/security/security-demo.spec.js --project=chromium",
-    "test:security:unit": "node --test tests/security/securityChecks.unit.cjs"
+    "test:security:unit": "node --test tests/security/securityChecks.unit.cjs",
+    "test:security:live": "node scripts/runSecurityTests.cjs"
   },
   "keywords": [],
   "author": "",

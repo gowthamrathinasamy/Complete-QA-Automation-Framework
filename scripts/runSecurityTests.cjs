@@ -10,7 +10,11 @@ const result = spawnSync(
   [require.resolve("@playwright/test/cli"), "test", "tests/security/security.spec.js"],
   {
     stdio: "inherit",
-    env: { ...process.env, SECURITY_TESTS: "true" },
+    env: {
+      ...process.env,
+      SECURITY_TESTS: "true",
+      SECURITY_LIVE_OPT_IN: "true",
+    },
   },
 );
 

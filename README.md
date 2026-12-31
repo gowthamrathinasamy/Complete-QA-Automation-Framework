@@ -1,318 +1,133 @@
 # Complete QA Automation Framework
 
-A comprehensive QA Automation Framework built using **Playwright with JavaScript**, designed to automate real-world web applications and validate application quality through UI, API, database, and security testing.
+Playwright and JavaScript framework for UI testing of a demo shop (login, catalogue, and cart) and an opt-in security module. The project stays on CommonJS and Playwright 1.66.0.
 
-## About the Project
+A fresh clone can install dependencies and run the UI and local security demo without a private `.env`, workbook, or credentials. Live security probes stay off until you explicitly run them against an allowlisted origin.
 
-This project demonstrates practical QA automation skills through reusable automation scripts, Page Object Model (POM), API validations, database checks, and CI/CD integration.
+## What is implemented
 
-The goal is to build a scalable automation framework that covers different testing scenarios found in real-world applications.
+- UI login tests for the public Nova Shop demo, driven by a committed Excel workbook
+- Assertions for a successful session, a locked account, and rejected credentials
+- Catalogue tests for search, category filter, and price sorting
+- Cart tests for quantity, tax, totals, valid and invalid coupons, and removal
+- Session tests for the signed-out route guard and logout
+- Page Objects for login, products, and cart, supplied through shared fixtures
+- Chromium, Firefox, WebKit, and mobile Chrome (Pixel 7 emulation) projects
+- HTML and JUnit reports, with a screenshot, video, trace, and browser error log kept for each failure
+- Security unit tests, a local XSS demo, and a separate live scan command
+- GitHub Actions workflow that runs `npx playwright test` on push and pull request
 
-## Technologies & Tools
+API CRUD, database checks, Jenkins, Allure, k6, and AI evaluation are not in this repository.
 
-- **Automation:** Playwright
-- **Programming Language:** JavaScript
-- **Design Pattern:** Page Object Model (POM)
-- **API Testing:** Playwright APIRequestContext
-- **Database Testing:** SQL
-- **Security Testing:** OWASP testing concepts
-- **Test Reporting:** Playwright HTML Reporter
-- **CI/CD:** GitHub Actions, Jenkins
-- **Version Control:** Git & GitHub
-
-## Testing Coverage
-
------------------------------------------------------------------------------------
-
-### 1. UI Automation
-- Login and Registration
-# Completed at 18th DEC 2026 (pages/loginPage/loginPage.js)
-=> Used Data-Driven Testing (DDT). Create your excel file with the column username | password and create one folder as test-data and place the file there
-
------------------------------------------------------------------------------------
-
-- Form Validation
-- Search Functionality
-- Product and Cart Management
-- Checkout Workflows
-- File Upload and Download
-- Cross-Browser Testing
-
-### 2. API Automation
-- GET, POST, PUT, PATCH and DELETE
-- Status Code Validation
-- Request and Response Validation
-- Authentication and Authorization
-- Negative and Boundary Testing
-- JSON Schema Validation
-
-### 3. Database Testing
-- Data Integrity Validation
-- CRUD Operations
-- UI-to-Database Validation
-- SQL Query Validation
-
-### 4. Security Testing
-- Authentication Testing
-- Authorization Testing
-- SQL Injection Testing
-- Cross-Site Scripting (XSS)
-- Input Validation
-- Error and information disclosure checks
-
-Security scans are opt-in and require an explicit target manifest and exact
-authorized origin allowlist. The scan suite uses isolated browser contexts,
-non-destructive payloads, and the existing Playwright HTML reporter. It does
-not run against the application unless explicitly enabled.
-
-### 5. CI/CD Integration
-- Automated Test Execution
-- GitHub Actions Workflows
-- Scheduled Test Execution
-- Test Reports and Failure Analysis
-
-## Project Structure
-
-```text
-Complete-QA-Automation-Framework/
-│
-├── tests/
-│   ├── ui/
-│   ├── api/
-│   ├── e2e/
-│   └── security/
-│
-├── pages/
-├── fixtures/
-├── utils/
-├── test-data/
-├── reports/
-├── test-results/
-│
-├── .github/
-│   └── workflows/
-│
-├── playwright.config.js
-├── package.json
-└── README.md
-```
-
-## Installation & Setup
-
-Clone the repository:
+## Setup
 
 ```bash
-git clone <GITHUB_REPOSITORY_URL>
-```
-
-Navigate to the project:
-
-```bash
+git clone https://github.com/gowthamrathinasamy/Complete-QA-Automation-Framework
 cd Complete-QA-Automation-Framework
-```
-
-Install dependencies:
-
-```bash
 npm install
-```
-
-Install Playwright browsers:
-
-```bash
 npx playwright install
 ```
 
-## Execution Commands
+Copy `.env.example` to `.env` only when you need to override the demo URL or point at a private workbook. `.env` is gitignored.
 
-Run all tests:
+`APP_URL` defaults to `https://www.practiceqaautomation.com/shop` when neither `APP_URL` nor `URL` is set. `URL` is still accepted as a fallback.
 
-```bash
-npx playwright test
+## UI login data
+
+The committed workbook is `test-data/loginData/NovaShop_Users.sample.xlsx`.
+
+| Column | Meaning |
+| --- | --- |
+| username | Demo account name |
+| password | Demo password |
+| expected | `success`, `locked`, or `invalid` |
+| landing | `products` or `admin` for a success row |
+
+The sample uses the public Nova Shop accounts published by the practice site: `demo_user`, `slow_user`, `admin_user`, and `buggy_user` sign in, `locked_user` is rejected as locked, and `invalid_user` is rejected as a bad login. A success row must reach `/shop/products` or `/shop/admin` and show Log out. A locked or invalid login fails the test if that authenticated state appears.
+
+Set `LOGIN_DATA_FILE` to use a private workbook instead. The old `test-data/loginData/NovaShop_Users.xlsx` path stays gitignored. A missing file throws an error that names the path and the required columns.
+
+## Fixtures and authentication
+
+Specs import from `fixtures/test.js` instead of `@playwright/test`:
+
+- `test` starts signed out and provides `loginPage`, `productsPage`, and `cartPage`.
+- `customerTest` starts signed in. Each worker logs in once through the UI, using the first workbook row with `expected` set to `success` and `landing` set to `products`. Every test then gets its own browser context from that saved state, so carts are not shared. The session stays in memory and is not written to disk by the fixture.
+
+```js
+const { customerTest: test, expect } = require("../../fixtures/test");
+
+test("cart starts empty", async ({ cartPage }) => {
+  await cartPage.goto();
+  await expect(cartPage.emptyCart).toBeVisible();
+});
 ```
 
-Run tests in headed mode:
+## Commands
 
 ```bash
-npx playwright test --headed
+npm test                      # all projects
+npm run test:ui               # UI specs only
+npm run test:smoke            # tests tagged @smoke
+npm run test:regression       # tests tagged @regression
+npm run test:mobile           # Pixel 7 emulation
+npm run test:security:unit
+npm run test:security:demo
+npm run report                # open the last HTML report
+npx playwright test --project=firefox
 ```
 
-Run a specific test folder:
+`npm test` runs the UI specs on all four projects and the local security demo on the three desktop browsers. It does not run live security probes, even if `.env` sets `SECURITY_TESTS`.
 
-```bash
-npx playwright test tests/ui
-```
+The UI tests need internet access because they run against a public demo site, so an outage or dropped connection there can fail a test. CI retries twice; local runs do not retry.
 
-Run tests using tags:
+## Reports
 
-```bash
-npx playwright test --grep "@smoke"
-```
+The HTML report is written to `playwright-report/` and JUnit XML to `test-results/junit.xml`. GitHub Actions uploads both. Traces and videos of a failed login can contain the password that was typed, so do not share reports from runs that use a private workbook.
 
-Open HTML report:
+## Security module
 
-```bash
-npx playwright show-report
-```
-
------------------------------------------------------------------------------------
-
-### Security Testing Module
-
-# Completed at 29th DEC 2026 (config/securityTargets.json)
-
-The security suite is configuration-driven; it does not crawl the whole
-application or discover every API automatically. Add the pages, fields, query
-parameters, and endpoints you want checked to the target manifest.
-
-The suite reads `config/securityTargets.json` by default. It does **not** read
-`config/securityTargets.example.json`; that file is only a starter template.
-Create your private manifest once by copying the template:
+Live scans are configuration-driven. They do not crawl the application. Targets come from `config/securityTargets.json`, which is gitignored. Start from the example:
 
 ```bash
 cp config/securityTargets.example.json config/securityTargets.json
 ```
 
-Then replace the example target URLs, selectors, and parameter names with
-those from an explicitly authorized test environment. The real manifest is
-git-ignored. Set `SECURITY_ALLOWED_ORIGINS` to the exact authorized origin
-(scheme, host, and optional port; no path or credentials). You can put these
-settings in your local `.env`:
-
-```dotenv
-SECURITY_ALLOWED_ORIGINS=https://your-authorized-test-host.example
-SECURITY_TARGETS_FILE=config/securityTargets.json
-```
-
-`SECURITY_TARGETS_FILE` is optional; it overrides the default manifest path.
-The dedicated command enables security checks and validates the manifest and
-allowlist before running:
+Set `SECURITY_ALLOWED_ORIGINS` to the exact authorized origin (scheme, host, and optional port; no credentials, query, or fragment). Then run:
 
 ```bash
-SECURITY_ALLOWED_ORIGINS=https://your-authorized-test-host.example \
-npm run test:security
+npm run test:security:live
 ```
 
-For a local test application, allowlist its exact local HTTP origin. Do not
-put credentials in URLs.
+`npm run test:security` is the same command. Both fail before opening a browser when the allowlist is empty or the manifest is missing. The manifest rules are unchanged: exact origin allowlisting, no URL credentials, non-destructive POST only when explicitly approved, and no `DELETE`.
 
-There are three separate sources of test data:
-
-- **Application targets and selectors:** `config/securityTargets.json`.
-- **Security probe strings:** `utils/security/payloads.js`.
-- **Allowed origins and optional manifest path:** environment variables or
-  your local `.env`.
-
-The manifest supports:
-
-- `queryParams`: URL query parameters checked with the SQL, XSS, and input
-  validation payload sets.
-- `inputs`: explicit CSS selectors for relevant fields. Each input can limit
-  checks with `checks`; fields are filled but not submitted by default.
-- Dropdowns can use `"control": "select"` and an `options` array of exact
-  existing option labels. These are validation-only checks; SQL/XSS strings
-  are not forced into enumerated controls.
-- `submitSelector`: only used with `safeToSubmit: true`. Set this only for a
-  form operation independently verified as non-destructive in the test
-  environment.
-- `api`: API endpoints on an allowlisted origin, with explicit query/body
-  parameter names.
-  `GET`, `HEAD`, and `OPTIONS` are supported. `POST` requires a body template
-  and explicit `nonDestructive: true`; do not use it for operations that
-  create, update, or delete application data. Other methods, including
-  `DELETE`, are rejected.
-- `accessControl`: optional anonymous access check, with configured denial
-  signals (`statusCodes`, `urlPattern`, and/or `selector`). A `storageState`
-  path can be provided to exercise a lower-privilege test account; keep that
-  state file private and use only a dedicated test account.
-
-Example:
-
-```json
-{
-  "targets": [
-    {
-      "name": "Product search",
-      "url": "https://your-authorized-test-host.example/search",
-      "queryParams": ["q"],
-      "inputs": [
-        {
-          "name": "search",
-          "selector": "input[type='search']",
-          "checks": ["sql", "xss", "validation"]
-        }
-      ],
-      "api": [
-        {
-          "name": "search API",
-          "url": "https://your-authorized-test-host.example/api/search",
-          "method": "GET",
-          "queryParams": ["q"]
-        }
-      ],
-      "accessControl": {
-        "expectedDenied": {
-          "statusCodes": [401, 403],
-          "urlPattern": "/login",
-          "selector": "form#login"
-        }
-      }
-    }
-  ]
-}
-```
-
-Run the security helper checks without contacting an application:
+Checks that do not touch an external application:
 
 ```bash
 npm run test:security:unit
-```
-
-Run the local end-to-end demo without contacting an application:
-
-```bash
 npm run test:security:demo
 ```
 
-This starts a temporary mock page on loopback, sends one XSS query probe to
-that page, and verifies the response renders the value as escaped text.
+The unit command uses Node's test runner. The demo serves one loopback page, sends one XSS query probe, and expects the value to be escaped.
 
-To run the configured security suite together with the normal regression
-tests, explicitly enable it:
+Payloads live in `utils/security/payloads.js`. Classification lives in `utils/security/securityChecks.js` and is covered by `tests/security/securityChecks.unit.cjs`.
 
-```bash
-SECURITY_TESTS=true \
-SECURITY_ALLOWED_ORIGINS=https://your-authorized-test-host.example \
-npx playwright test
+## Layout
+
+```text
+fixtures/test.js
+tests/ui/            login, session, products, cart
+tests/security/
+pages/               loginPage, productsPage, cartPage
+utils/excelReader.js
+utils/money.js
+utils/security/
+config/env.js
+config/securityTargets.example.json
+test-data/loginData/NovaShop_Users.sample.xlsx
+playwright.config.js
+.github/workflows/playwright.yml
 ```
-
-Each scan attaches a JSON finding to the Playwright HTML report, including
-category, sanitized URL, parameter, probe, expected/actual behavior, evidence,
-severity, and result (`PASS`, `FAIL`, or `NEEDS REVIEW`). Specific database
-diagnostics, exposed implementation details/secrets, and detected executable
-or active XSS markup fail the check. A generic server error is marked
-`NEEDS REVIEW`, not automatically treated as a vulnerability. Likely tokens,
-passwords, and credentials are redacted from report evidence. Redirects and
-subresources outside the explicit origin allowlist are not followed.
-Fields without an approved submit action are reported as `NEEDS REVIEW` for
-server-side behavior rather than being reported as fully tested.
-
-Add payloads in `utils/security/payloads.js`. To add a detector or adjust
-classification, update `utils/security/securityChecks.js` and cover it in
-`tests/security/securityChecks.unit.cjs`. Add only explicitly named,
-relevant selectors/endpoints to the target manifest; do not scan every
-form control indiscriminately. New API write probes must remain non-destructive
-and be explicitly approved in the target manifest.
-
------------------------------------------------------------------------------------
-
-## Project Goals
-
-- Develop a reusable and maintainable automation framework.
-- Automate real-world business workflows.
-- Improve test coverage through UI, API, and database validation.
-- Integrate automated testing into CI/CD pipelines.
-- Demonstrate practical QA engineering skills.
 
 ## Author
 
@@ -320,4 +135,4 @@ and be explicitly approved in the target manifest.
 
 QA Automation Engineer | Playwright (JavaScript) | Manual Testing | API Testing | SQL
 
-# For any questions or clarifications, feel free to connect with me directly on LinkedIn: linkedin.com/in/gowtham-r-955041229
+LinkedIn: https://www.linkedin.com/in/gowtham-r-955041229
