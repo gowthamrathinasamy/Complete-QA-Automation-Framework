@@ -6,6 +6,8 @@
   "scripts": {
     "test": "playwright test",
     "test:ui": "playwright test tests/ui",
+    "test:ai": "playwright test --project=ai",
+    "test:ai:live": "node scripts/runAiLiveTests.cjs",
     "test:api": "playwright test --project=api",
     "test:db": "playwright test --project=db",
     "test:smoke": "playwright test --grep @smoke",

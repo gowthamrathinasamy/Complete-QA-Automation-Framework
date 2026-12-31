@@ -1,0 +1,12 @@
+[
+  { "id": "returns", "title": "Returns and refunds", "text": "You can return most items within 30 days of delivery. Items must be unused and in their original packaging. Refunds are sent to the original payment method within 5 business days after we receive the return. Gift cards and opened headphones cannot be returned." },
+  { "id": "shipping", "title": "Shipping", "text": "Standard shipping takes 3 to 5 business days and is free for orders over $75. Orders of $75 or less pay a standard shipping fee of $5.99. Express shipping takes 1 to 2 business days and costs $14.99. We do not ship to PO boxes." },
+  { "id": "warranty", "title": "Warranty", "text": "Electronics include a 2-year warranty that covers manufacturing defects. The warranty does not cover accidental damage or water damage. To make a warranty claim, contact support with your order number and a photo of the problem." },
+  { "id": "cancellation", "title": "Cancelling an order", "text": "You can cancel an order free of charge until it has shipped. After an order has shipped it cannot be cancelled, so wait for delivery and start a return instead." },
+  { "id": "payment", "title": "Payment", "text": "We accept Visa, Mastercard, PayPal and cash on delivery. Cash on delivery is available for orders up to $200. Your card is charged when the order ships." },
+  { "id": "coupons", "title": "Coupons", "text": "The coupon SAVE10 takes 10% off your order. The coupon FLAT20 takes $20 off orders above $100. Only one coupon can be used per order." },
+  { "id": "account", "title": "Account and password", "text": "To reset your password, choose Forgot password on the sign-in page and follow the link in the email. The password reset link expires after 60 minutes." },
+  { "id": "support", "title": "Contacting support", "text": "Support is open Monday to Saturday from 9 am to 6 pm. You can email support@novashop.example or use live chat." },
+  { "id": "damaged", "title": "Damaged items", "text": "If an item arrives damaged, report it within 48 hours of delivery with photos. We replace damaged items at no cost." },
+  { "id": "privacy", "title": "Privacy", "text": "We never ask for your password or full card number in chat. You can ask us to delete your account data at any time, and we complete the request within 30 days." }
+]

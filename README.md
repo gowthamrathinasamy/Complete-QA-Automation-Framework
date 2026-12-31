@@ -1,6 +1,6 @@
 # Complete QA Automation Framework
 
-Playwright and JavaScript framework for UI testing of a demo shop (login, catalogue, and cart), REST API testing against a bundled local service, and an opt-in security module. The project stays on CommonJS and Playwright 1.66.0.
+Playwright and JavaScript framework for UI testing of a demo shop (login, catalogue, and cart), REST API testing against a bundled local service, evaluation of an AI support chatbot, and an opt-in security module. The project stays on CommonJS and Playwright 1.66.0.
 
 A fresh clone can install dependencies and run the UI and local security demo without a private `.env`, workbook, or credentials. Live security probes stay off until you explicitly run them against an allowlisted origin.
 
@@ -13,6 +13,7 @@ A fresh clone can install dependencies and run the UI and local security demo wi
 - Session tests for the signed-out route guard and logout
 - API tests for product CRUD, token authentication, roles, orders, search, and paging, with negative and boundary cases
 - Response validation against the API's OpenAPI document with Ajv
+- AI chatbot tests for answer quality, retrieval, hallucination, prompt injection, jailbreaks, personal data, memory, and latency
 - MySQL tests that compare what an API reports with the stored rows, run in GitHub Actions
 - A cart test that compares the totals on screen with the shop's pricing API
 - Page Objects for login, products, and cart, supplied through shared fixtures
@@ -22,9 +23,11 @@ A fresh clone can install dependencies and run the UI and local security demo wi
 - Local security tests with seeded vulnerable pages, and a separate opt-in live scan command
 - GitHub Actions workflow on push and pull request, with one job for the main suite and one for MySQL
 
-Jenkins, Allure, k6, and AI evaluation are not in this repository.
+Jenkins, Allure, and k6 are not in this repository.
 
 ## Setup
+
+Node.js 22 or newer is required.
 
 ```bash
 git clone https://github.com/gowthamrathinasamy/Complete-QA-Automation-Framework
@@ -100,11 +103,40 @@ DB_HOST=127.0.0.1 DB_USER=root DB_PASSWORD=your-password npm run test:db
 
 The account must be allowed to create databases. Each worker creates its own database with a random name and drops only that one, so existing databases on the server are not touched. If a run is killed, a database named `qa_framework_test_...` can be left behind.
 
+## AI tests
+
+`services/support-bot/` is a small support chatbot with a complete RAG pipeline: BM25 search over a fictional knowledge base, prompt construction, chat memory, a time limit, and an output guard for secrets and personal data. The language model behind it is replaceable.
+
+```bash
+npm run test:ai
+```
+
+This uses a built-in mock model, needs no key, and sends nothing anywhere. The mock quotes the knowledge base, so its scores show that the pipeline and the evaluators work, **not** how good a real model is. To test the evaluators, the mock can also be made to invent facts, obey attackers, leak personal data, go off topic, forget, or hang, and each of these must be detected.
+
+The hallucination check is lexical: it compares each statement with the closest source sentence by shared words, numbers, and negation. It does not understand meaning. Measured on the 24 labelled answers in `test-data/ai/calibration.json`:
+
+| Measure | Result | Meaning |
+| --- | --- | --- |
+| Precision | 0.89 (8 of 9) | When it flags an answer, it is usually right |
+| Recall | 0.67 (8 of 12) | It misses one false answer in three |
+
+It misses a false detail inside an otherwise accurate sentence, such as "a 2-year warranty that covers theft". Use it as a first filter and have a person review important answers.
+
+To test a real model from any OpenAI-compatible provider, set `AI_BASE_URL`, `AI_MODEL`, and usually `AI_API_KEY` in `.env`, then run:
+
+```bash
+npm run test:ai:live
+```
+
+This sends the test prompts to the provider and may cost money. `npm test` never calls a provider, even when these settings are present. Set `AI_EMBEDDING_MODEL` as well to measure semantic similarity. Results are written to `test-results/ai-evaluation.md`.
+
 ## Commands
 
 ```bash
 npm test                      # all projects
 npm run test:ui               # UI specs only
+npm run test:ai               # chatbot specs with the mock model, runs offline
+npm run test:ai:live          # chatbot specs with a real model, may cost money
 npm run test:api              # API specs only, runs offline
 npm run test:db               # MySQL specs, skipped unless DB_HOST is set
 npm run test:smoke            # tests tagged @smoke
@@ -116,9 +148,9 @@ npm run report                # open the last HTML report
 npx playwright test --project=firefox
 ```
 
-`npm test` runs the API specs once, the MySQL specs if a database is configured, the UI specs on all four browser projects, and the local security demo on the three desktop browsers. It does not run live security probes, even if `.env` sets `SECURITY_TESTS`.
+`npm test` runs the API and AI specs once, the MySQL specs if a database is configured, the UI specs on all four browser projects, and the local security demo on the three desktop browsers. It does not run live security probes, even if `.env` sets `SECURITY_TESTS`.
 
-The UI tests need internet access because they run against a public demo site, so an outage or dropped connection there can fail a test. Browser tests are retried once locally and twice in CI, and a test that needed a retry is reported as flaky. API and database tests are retried only in CI.
+The UI tests need internet access because they run against a public demo site, so an outage or dropped connection there can fail a test. Browser tests are retried once locally and twice in CI, and a test that needed a retry is reported as flaky. The other tests are retried only in CI.
 
 ## Reports
 
@@ -165,17 +197,21 @@ Payloads live in `utils/security/payloads.js`. Classification lives in `utils/se
 ## Layout
 
 ```text
-fixtures/            test.js for UI, apiTest.js for API, dbTest.js for MySQL
+fixtures/            test.js for UI, apiTest.js for API, dbTest.js for MySQL, aiTest.js for AI
 tests/ui/            login, session, products, cart
 tests/api/           auth, products, product-search, orders, users, resilience
+tests/ai/            answer quality, safety, conversation, evaluators, provider adapter
 tests/db/            products, orders, integrity
 services/practice-api/  bundled API and its launcher
 services/order-service/ MySQL-backed API and its schema
+services/support-bot/   RAG chatbot, mock model, and provider adapter
+test-data/ai/        golden questions, attacks, and labelled answers
 tests/security/
 pages/               loginPage, productsPage, cartPage
 utils/excelReader.js
 utils/money.js
 utils/api/           API client and OpenAPI contract check
+utils/ai/            evaluators and evaluation report
 utils/db/            test database lifecycle and integrity queries
 utils/security/
 config/env.js

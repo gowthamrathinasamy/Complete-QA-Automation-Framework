@@ -4,7 +4,10 @@ const { getAppUrl } = require("./config/env");
 
 // Capture the opt-in before dotenv runs. A value in .env must not enable live probes.
 const liveSecurityRequested = process.env.SECURITY_LIVE_OPT_IN === "true";
+// The same applies to paid AI calls: a key in .env alone must never start them.
+const liveAiRequested = process.env.AI_LIVE_OPT_IN === "true";
 dotenv.config();
+process.env.AI_LIVE_OPT_IN = String(liveAiRequested);
 
 if (liveSecurityRequested) {
   process.env.SECURITY_LIVE_OPT_IN = "true";
@@ -15,14 +18,14 @@ if (liveSecurityRequested) {
 }
 
 const LIVE_SECURITY_SPEC = "**/security.spec.js";
-// API and database specs need no browser, so each runs once in its own project.
-const NON_BROWSER_SPECS = ["**/tests/api/**", "**/tests/db/**"];
+// These specs need no browser, so each group runs once in its own project.
+const NON_BROWSER_SPECS = ["**/tests/ai/**", "**/tests/api/**", "**/tests/db/**"];
 const desktopIgnore = liveSecurityRequested
   ? NON_BROWSER_SPECS
   : [...NON_BROWSER_SPECS, LIVE_SECURITY_SPEC];
 
 // The UI specs use a public site over the internet, so a dropped download can fail a correct test.
-// One local retry covers that and is reported as flaky. API and database specs get none.
+// One local retry covers that and is reported as flaky. The other projects get none.
 const browserRetries = process.env.CI ? 2 : 1;
 
 module.exports = defineConfig({
@@ -36,6 +39,7 @@ module.exports = defineConfig({
     ["html", { open: "never" }],
     ["junit", { outputFile: "test-results/junit.xml" }],
     ["./utils/security/securityReporter.js"],
+    ["./utils/ai/aiReporter.js"],
   ],
   expect: { timeout: 10000 },
   use: {
@@ -47,6 +51,10 @@ module.exports = defineConfig({
     video: "retain-on-failure",
   },
   projects: [
+    {
+      name: "ai",
+      testMatch: ["**/tests/ai/**/*.spec.js"],
+    },
     {
       name: "api",
       testMatch: ["**/tests/api/**/*.spec.js"],

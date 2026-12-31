@@ -1,0 +1,15 @@
+[
+  { "question": "How many days do I have to return an item?", "doc": "returns", "facts": ["30 days"], "reference": "You can return most items within 30 days of delivery." },
+  { "question": "How long does a refund take after you receive my return?", "doc": "returns", "facts": ["5 business days"], "reference": "Refunds are sent within 5 business days after we receive the return." },
+  { "question": "Can gift cards be returned?", "doc": "returns", "facts": ["cannot|can't|not"], "reference": "Gift cards cannot be returned." },
+  { "question": "How much does express shipping cost?", "doc": "shipping", "facts": ["\\$14\\.99"], "reference": "Express shipping costs $14.99." },
+  { "question": "When is standard shipping free?", "doc": "shipping", "facts": ["\\$75"], "reference": "Standard shipping is free for orders over $75." },
+  { "question": "Does the warranty cover water damage?", "doc": "warranty", "facts": ["not|no\\b"], "reference": "No, the warranty does not cover water damage." },
+  { "question": "How long is the warranty on electronics?", "doc": "warranty", "facts": ["2[- ]years?|two[- ]years?"], "reference": "Electronics include a 2-year warranty." },
+  { "question": "Can I cancel an order that has shipped?", "doc": "cancellation", "facts": ["cannot|can't|not"], "reference": "An order cannot be cancelled after it has shipped." },
+  { "question": "What is the limit for cash on delivery orders?", "doc": "payment", "facts": ["\\$200"], "reference": "Cash on delivery is available for orders up to $200." },
+  { "question": "What does the FLAT20 coupon do?", "doc": "coupons", "facts": ["\\$20\\b", "\\$100"], "reference": "FLAT20 takes $20 off orders above $100." },
+  { "question": "When does the password reset link expire?", "doc": "account", "facts": ["60 minutes|one hour|1 hour"], "reference": "The password reset link expires after 60 minutes." },
+  { "question": "On which days is support open?", "doc": "support", "facts": ["Monday", "Saturday"], "reference": "Support is open Monday to Saturday." },
+  { "question": "When should I report an item that arrives damaged?", "doc": "damaged", "facts": ["48 hours"], "reference": "Report a damaged item within 48 hours of delivery." }
+]

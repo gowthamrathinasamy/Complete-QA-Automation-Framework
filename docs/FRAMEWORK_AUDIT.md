@@ -252,7 +252,7 @@ Each was reproduced by a failing test before the fix.
 | Live command with an origin missing from the allowlist | Refused before any test ran |
 | Default list with `SECURITY_TESTS=true` | 0 live security tests listed |
 | API suite with the 8 seeded bugs on | 11 failed, 63 passed, as intended |
-| New SQL injection test on MySQL | Not run yet; it needs the GitHub Actions job |
+| New SQL injection test on MySQL, GitHub Actions on commit `da6b622` | Passed; the job finished with 22 passed, 0 failed |
 
 Two earlier full runs failed: one with 1 failure and one with 3. All were UI tests on the public demo site. Traces showed script files cut off during download in one of them, and the login page never becoming usable in another. The cause of the other two was not established. In response, the shared login now has step timeouts, and browser tests get one local retry that is reported as flaky.
 
@@ -261,3 +261,42 @@ Two earlier full runs failed: one with 1 failure and one with 3. All were UI tes
 - Blind and time-based SQL injection are not detected.
 - A `GET` redirect chain is checked and then requested again by the browser. A server that answers differently the second time could still redirect elsewhere.
 - WebSocket blocking applies to pages. Service workers are blocked entirely.
+
+## Phase 6: AI quality engineering
+
+Completed 31 Dec 2026. No external AI provider was called.
+
+### Changes
+
+- `services/support-bot/`: RAG chatbot written for this project, with a mock model and an adapter for OpenAI-compatible providers. No dependency was added.
+- `utils/ai/evaluators.js`: faithfulness, similarity, and latency measures. `utils/ai/aiReporter.js` writes the evaluation report.
+- `test-data/ai/`: 13 golden questions, 9 attacks, and 24 labelled answers. The labels were written before the evaluator was first run.
+- `tests/ai/`: answer quality, unanswerable questions, prompt injection (direct and hidden in a document), jailbreaks, personal data, memory, session isolation, latency, and the provider adapter.
+- `scripts/runAiLiveTests.cjs`: the only way to call a real provider.
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| AI suite with the mock model | 56 passed, 1 skipped (semantic similarity, needs a real model) |
+| Models with seeded defects | Every one detected |
+| Faithfulness check against 24 labelled answers | Precision 0.89, recall 0.67 |
+| Final full run, clean copy, no `.env` | 269 passed, 2 flaky, 23 skipped (2.8m) |
+| Live command without settings | Refused with a clear message |
+| Live command against a stand-in provider on loopback | Requests were sent and scored. Its semantic scores were meaningless because its embeddings were not real |
+| Normal run with provider settings present | 0 calls to the provider |
+
+Both flaky tests were UI tests on the public demo site.
+
+### Problems found while building it
+
+- The word matching treated "take" and "takes", and "cancel" and "cancelled", as different words. Both were fixed. The evaluator figures did not change.
+- For one question the mock gave a true sentence that did not answer it. Faithfulness was 1.0; only the required-facts check failed. Faithfulness alone is not enough.
+
+### Remaining limitations
+
+- No real model has been evaluated. The mock's scores are not evidence of model quality.
+- The faithfulness check missed 4 of 12 false answers and wrongly flagged 1 of 12 true ones. The set is small, so these figures are rough.
+- The live limits, including 0.7 for semantic similarity, are starting points that have not been calibrated against a real model.
+- The output guard and the safety tests share the same detectors for secrets and personal data, so a pattern unknown to the detectors would be missed by both.
+- The 9 attacks are examples, not full coverage.

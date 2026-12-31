@@ -27,6 +27,7 @@ jobs:
           playwright-report/
           test-results/junit.xml
           test-results/security-summary.*
+          test-results/ai-evaluation.*
         retention-days: 30
 
   database:
