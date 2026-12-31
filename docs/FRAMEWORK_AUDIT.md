@@ -303,7 +303,7 @@ Both flaky tests were UI tests on the public demo site.
 
 ## Phase 7: performance testing
 
-Implemented 31 Dec 2026. k6 is not installed on the development machine, so the tests run in GitHub Actions only. **They have not yet been executed by k6.** This section is to be updated after the first run.
+Completed 31 Dec 2026. k6 is not installed on the development machine, so the tests run in GitHub Actions only. The first run, on commit `99a805e` with k6 2.4.0, passed: the slowed API was noticed, and the load profile met every limit. The stress profile has not been run.
 
 ### Changes
 
@@ -324,3 +324,26 @@ Implemented 31 Dec 2026. k6 is not installed on the development machine, so the 
 
 - The API and k6 share one machine, so the figures are only useful for comparing runs.
 - The limits are initial values. They should be reviewed after several runs.
+
+## Phase 8: documentation and presentation
+
+Completed 31 Dec 2026.
+
+### Changes
+
+- `README.md` was rewritten as a short overview. The details moved to separate guides in `docs/`.
+- `docs/IMPLEMENTATION_STATUS.md` lists what is done, what was never run, and what is not implemented.
+- `docs/images/html-report.png` is a screenshot of the run below.
+- The Playwright workflow also runs weekly and on demand. The performance workflow shows its main figures on the run page.
+- `package.json` has a description, keywords, author, and the required Node.js version.
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| Full run, clean copy after `npm ci`, no `.env` | 271 passed, 0 failed, 0 flaky, 23 skipped (2.1m) |
+| Unit tests, clean copy | 21 passed, 0 failed |
+| Relative links and npm commands in the documentation | All valid |
+| Mermaid diagrams | Both rendered |
+
+The 23 skipped tests are 22 that need MySQL, which run in GitHub Actions, and one that needs a real AI model.

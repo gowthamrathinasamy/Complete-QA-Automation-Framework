@@ -78,8 +78,8 @@ async function main() {
     server.kill();
   }
 
+  const { listThresholds, toSentence } = await import("../performance/summary.js");
   if (name === "slow-check") {
-    const { listThresholds } = await import("../performance/summary.js");
     const summary = JSON.parse(fs.readFileSync(path.join(ROOT, `${results}.json`), "utf8"));
     const exceeded = listThresholds(summary).filter(({ ok }) => !ok).map(({ metric }) => metric);
     const onlyResponseTimes = exceeded.length > 0 && exceeded.every((metric) => metric.startsWith("http_req_duration"));
@@ -91,6 +91,10 @@ async function main() {
   }
   if (process.env.GITHUB_STEP_SUMMARY && fs.existsSync(path.join(ROOT, `${results}.md`))) {
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, fs.readFileSync(path.join(ROOT, `${results}.md`)));
+  }
+  if (process.env.GITHUB_ACTIONS && fs.existsSync(path.join(ROOT, `${results}.json`))) {
+    const summary = JSON.parse(fs.readFileSync(path.join(ROOT, `${results}.json`), "utf8"));
+    console.log(`::notice title=Performance ${name}::${toSentence(summary)}`);
   }
   process.exitCode = exitCode ?? 1;
 }

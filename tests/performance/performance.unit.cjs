@@ -30,21 +30,23 @@ test("every profile runs both journeys and has limits", async () => {
 });
 
 test("the report shows the measurements and any exceeded limit", async () => {
-  const { toMarkdown } = await import("../../performance/summary.js");
-  const report = toMarkdown(
-    {
-      metrics: {
-        http_reqs: { values: { count: 1000, rate: 99.96 } },
-        http_req_failed: { values: { rate: 0.005 }, thresholds: { "rate<0.01": { ok: true } } },
-        http_req_duration: { values: { med: 3, "p(95)": 250.04, "p(99)": 300, max: 410 }, thresholds: { "p(95)<200": { ok: false } } },
-      },
+  const { toMarkdown, toSentence } = await import("../../performance/summary.js");
+  const data = {
+    metrics: {
+      http_reqs: { values: { count: 1000, rate: 99.96 } },
+      http_req_failed: { values: { rate: 0.005 }, thresholds: { "rate<0.01": { ok: true } } },
+      http_req_duration: { values: { med: 3, "p(95)": 250.04, "p(99)": 300, max: 410 }, thresholds: { "p(95)<200": { ok: false } } },
     },
-    "load",
-  );
+  };
+  const report = toMarkdown(data, "load");
   assert.match(report, /1 of 2 limits exceeded/);
   assert.match(report, /Throughput \| 100\.0 requests\/s/);
   assert.match(report, /Failed requests \| 0\.50%/);
   assert.match(report, /95th percentile \| 250\.0 ms/);
   assert.match(report, /p\(95\)<200 \| http_req_duration \| \*\*exceeded\*\*/);
   assert.match(report, /Journeys not started in time \| 0 /);
+  assert.equal(
+    toSentence(data),
+    "1 of 2 limits met, 1000 requests at 100.0/s, 0.50% failed, median 3.0 ms, p95 250.0 ms, p99 300.0 ms",
+  );
 });

@@ -1,7 +1,7 @@
 {
   "name": "complete-qa-automation-framework",
   "version": "1.0.0",
-  "description": "Playwright JavaScript QA framework for UI login coverage and opt-in security checks.",
+  "description": "UI, API, database, security, AI, and performance testing with Playwright, MySQL, and k6.",
   "main": "playwright.config.js",
   "scripts": {
     "test": "playwright test",
@@ -21,8 +21,19 @@
     "test:security:unit": "node --test tests/security/securityChecks.unit.cjs",
     "test:security:live": "node scripts/runSecurityTests.cjs"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "playwright",
+    "test-automation",
+    "api-testing",
+    "security-testing",
+    "ai-testing",
+    "k6",
+    "mysql"
+  ],
+  "author": "Gowtham R",
+  "engines": {
+    "node": ">=22"
+  },
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
