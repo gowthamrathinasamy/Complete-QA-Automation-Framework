@@ -48,6 +48,10 @@ const customerTest = test.extend({
     async ({ browser }, use) => {
       const customer = getCustomer();
       const context = await browser.newContext({ baseURL: getAppUrl() });
+      // The timeouts in playwright.config.js do not apply to contexts created here. Without
+      // these, a stalled login reports only that the fixture timed out, not which step.
+      context.setDefaultTimeout(15000);
+      context.setDefaultNavigationTimeout(30000);
       let state;
       try {
         const loginPage = new LoginPage(await context.newPage());
@@ -60,7 +64,7 @@ const customerTest = test.extend({
       }
       await use(state);
     },
-    { scope: "worker" },
+    { scope: "worker", timeout: 60000 },
   ],
   storageState: async ({ customerSession }, use) => {
     await use(customerSession);

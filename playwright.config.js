@@ -21,6 +21,10 @@ const desktopIgnore = liveSecurityRequested
   ? NON_BROWSER_SPECS
   : [...NON_BROWSER_SPECS, LIVE_SECURITY_SPEC];
 
+// The UI specs use a public site over the internet, so a dropped download can fail a correct test.
+// One local retry covers that and is reported as flaky. API and database specs get none.
+const browserRetries = process.env.CI ? 2 : 1;
+
 module.exports = defineConfig({
   testDir: "./tests",
   fullyParallel: true,
@@ -31,6 +35,7 @@ module.exports = defineConfig({
     [process.env.CI ? "github" : "list"],
     ["html", { open: "never" }],
     ["junit", { outputFile: "test-results/junit.xml" }],
+    ["./utils/security/securityReporter.js"],
   ],
   expect: { timeout: 10000 },
   use: {
@@ -52,22 +57,26 @@ module.exports = defineConfig({
     },
     {
       name: "chromium",
+      retries: browserRetries,
       testIgnore: desktopIgnore,
       use: { ...devices["Desktop Chrome"] },
     },
     {
       name: "firefox",
+      retries: browserRetries,
       // Live probes stay on Chromium and WebKit so another browser does not add scan traffic.
       testIgnore: [...NON_BROWSER_SPECS, LIVE_SECURITY_SPEC],
       use: { ...devices["Desktop Firefox"] },
     },
     {
       name: "webkit",
+      retries: browserRetries,
       testIgnore: desktopIgnore,
       use: { ...devices["Desktop Safari"] },
     },
     {
       name: "mobile-chrome",
+      retries: browserRetries,
       testMatch: ["**/tests/ui/**/*.spec.js"],
       use: { ...devices["Pixel 7"] },
     },

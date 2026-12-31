@@ -3,6 +3,7 @@
     {
       "name": "Example read-only search page",
       "url": "https://test.example.invalid/search",
+      "securityHeaders": true,
       "queryParams": ["q"],
       "inputs": [
         {

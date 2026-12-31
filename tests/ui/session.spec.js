@@ -13,6 +13,15 @@ test(
 );
 
 customerTest(
+  "a customer is refused on the store manager page",
+  { tag: ["@ui", "@security", "@regression"] },
+  async ({ page }) => {
+    await page.goto("/shop/admin");
+    await expect(page.getByTestId("access-denied")).toBeVisible();
+  },
+);
+
+customerTest(
   "logging out ends the session",
   { tag: ["@ui", "@smoke"] },
   async ({ page, cartPage, loginPage, productsPage }) => {

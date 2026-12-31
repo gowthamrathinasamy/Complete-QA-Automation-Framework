@@ -1,9 +1,10 @@
 const { test, expect } = require("@playwright/test");
-const { loadSecurityConfig } = require("../../utils/security/securityChecks");
+const { accessControlChecks, loadSecurityConfig } = require("../../utils/security/securityChecks");
 const {
   getPayloads,
   runAccessControlProbe,
   runApiProbe,
+  runHeaderCheck,
   runInputProbe,
   runQueryProbe,
 } = require("../../utils/security/securityRunner");
@@ -102,11 +103,20 @@ test.describe("Opt-in security checks", () => {
       }
     }
 
-    if (target.accessControl) {
-      test(`${target.name} access control`, async ({ browser }, testInfo) => {
+    if (target.securityHeaders) {
+      test(`${target.name} security headers`, async ({ request }, testInfo) => {
+        const finding = await runHeaderCheck({ request, target, testInfo });
+        expect(finding.result, JSON.stringify(finding)).not.toBe("FAIL");
+      });
+    }
+
+    for (const accessControl of accessControlChecks(target)) {
+      const role = accessControl.role ? `: ${accessControl.role}` : "";
+      test(`${target.name} access control${role}`, async ({ browser }, testInfo) => {
         const finding = await runAccessControlProbe({
           browser,
           target,
+          accessControl,
           allowedOrigins: securityConfig.allowedOrigins,
           testInfo,
         });

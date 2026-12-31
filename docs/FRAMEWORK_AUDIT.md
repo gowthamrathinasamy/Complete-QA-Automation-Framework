@@ -190,7 +190,7 @@ Completed 31 Dec 2026. No database, AI, or k6 work was added.
 
 ## Phase 4: MySQL integration
 
-Implemented 31 Dec 2026. The database tests run in GitHub Actions only, because the development machine has no MySQL. **They have not yet been executed against MySQL.** This section is to be updated after the first CI run.
+Completed 31 Dec 2026. The database tests run in GitHub Actions only, because the development machine has no MySQL. The first run, on commit `b31f746` with MySQL 8.4, finished with 21 passed and 0 failed.
 
 ### Changes
 
@@ -214,3 +214,50 @@ Implemented 31 Dec 2026. The database tests run in GitHub Actions only, because 
 
 - The order service was written for these tests. It demonstrates API and database checks, but it is not a third-party system.
 - There is no migration tool; the schema is created from one SQL file.
+
+## Phase 5: security module
+
+Completed 31 Dec 2026. No external site was scanned. Every check below ran on loopback.
+
+### Defects found and fixed
+
+Each was reproduced by a failing test before the fix.
+
+| Defect | Fix |
+| --- | --- |
+| Redirects to origins outside the allowlist were followed, in all three desktop browsers | Every redirect hop is checked before the browser may follow it |
+| WebSockets to origins outside the allowlist were opened | Blocked with `routeWebSocket` |
+| Any `onload` or `onerror` on the page was reported as XSS | Only markup from this module's payloads counts |
+| `SQLSTATE[...]`, `SQLITE_ERROR`, and unterminated-string errors were not recognised | Signatures corrected and extended |
+| Links such as `/app/dashboard` were reported as leaked server paths | `/app` and `/home` now need a server-side file name |
+| An empty `accessControl` list was accepted as a check | Rejected when the manifest is validated |
+
+### Improvements
+
+- Fixed waits were replaced with bounded waits on conditions.
+- After a form is submitted, background API responses are inspected as well as the page.
+- SQL error words, stack traces, and paths that were on the page before the probe need review instead of failing.
+- New header and cookie check, several access-control roles per target, and an expired-session check.
+- `utils/security/securityReporter.js` writes a summary of all findings.
+- `tests/api/access-control.spec.js`: every operation in the OpenAPI document that is not on a public list must reject missing and invalid tokens. Login and search are probed with all payloads.
+- `tests/db/products.spec.js`: SQL injection text must be stored as plain data. `tests/ui/session.spec.js`: a customer is refused on the store manager page.
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| Security unit tests, clean copy | 18 passed, 0 failed |
+| Final full run, clean copy, no `.env` | 214 passed, 1 flaky, 22 database tests skipped (4.5m) |
+| Live command against the practice API on loopback | 30 passed; 28 PASS and 2 NEEDS REVIEW findings |
+| Live command with an origin missing from the allowlist | Refused before any test ran |
+| Default list with `SECURITY_TESTS=true` | 0 live security tests listed |
+| API suite with the 8 seeded bugs on | 11 failed, 63 passed, as intended |
+| New SQL injection test on MySQL | Not run yet; it needs the GitHub Actions job |
+
+Two earlier full runs failed: one with 1 failure and one with 3. All were UI tests on the public demo site. Traces showed script files cut off during download in one of them, and the login page never becoming usable in another. The cause of the other two was not established. In response, the shared login now has step timeouts, and browser tests get one local retry that is reported as flaky.
+
+### Remaining limitations
+
+- Blind and time-based SQL injection are not detected.
+- A `GET` redirect chain is checked and then requested again by the browser. A server that answers differently the second time could still redirect elsewhere.
+- WebSocket blocking applies to pages. Service workers are blocked entirely.

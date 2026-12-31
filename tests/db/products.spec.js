@@ -1,4 +1,5 @@
 const { describeDatabase, expect, test } = require("../../fixtures/dbTest");
+const { getPayloads } = require("../../utils/security/securityRunner");
 
 const newProduct = { sku: "LAMP-1", name: "Desk Lamp", priceCents: 149900, stock: 5 };
 
@@ -11,6 +12,19 @@ describeDatabase("Products: API and database", () => {
     expect(await db.query("SELECT * FROM products WHERE id = ?", [id])).toEqual([
       { id, sku: "LAMP-1", name: "Desk Lamp", price_cents: 149900, stock: 5 },
     ]);
+  });
+
+  test("SQL injection text is stored as plain data", { tag: "@security" }, async ({ db, request }) => {
+    const before = await db.query("SELECT * FROM products ORDER BY id");
+    const names = [...getPayloads("sql"), "x', 1, 1); DELETE FROM products; -- "];
+    for (const [index, name] of names.entries()) {
+      const response = await request.post("/products", { data: { ...newProduct, sku: `SQL-${index}`, name } });
+      expect(response.status()).toBe(201);
+      expect((await response.json()).name).toBe(name);
+    }
+    const after = await db.query("SELECT * FROM products ORDER BY id");
+    expect(after.slice(0, before.length)).toEqual(before);
+    expect(after.slice(before.length).map((row) => row.name)).toEqual(names);
   });
 
   test("the API returns a change made directly in the database", async ({ db, request }) => {

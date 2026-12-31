@@ -26,6 +26,7 @@ jobs:
         path: |
           playwright-report/
           test-results/junit.xml
+          test-results/security-summary.*
         retention-days: 30
 
   database:

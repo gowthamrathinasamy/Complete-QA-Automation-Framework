@@ -18,7 +18,8 @@ A fresh clone can install dependencies and run the UI and local security demo wi
 - Page Objects for login, products, and cart, supplied through shared fixtures
 - Chromium, Firefox, WebKit, and mobile Chrome (Pixel 7 emulation) projects
 - HTML and JUnit reports, with a screenshot, video, trace, and browser error log kept for each failure
-- Security unit tests, a local XSS demo, and a separate live scan command
+- Security checks for SQL injection, XSS, input validation, access control, response headers, and cookies, with a summary report
+- Local security tests with seeded vulnerable pages, and a separate opt-in live scan command
 - GitHub Actions workflow on push and pull request, with one job for the main suite and one for MySQL
 
 Jenkins, Allure, k6, and AI evaluation are not in this repository.
@@ -117,7 +118,7 @@ npx playwright test --project=firefox
 
 `npm test` runs the API specs once, the MySQL specs if a database is configured, the UI specs on all four browser projects, and the local security demo on the three desktop browsers. It does not run live security probes, even if `.env` sets `SECURITY_TESTS`.
 
-The UI tests need internet access because they run against a public demo site, so an outage or dropped connection there can fail a test. CI retries twice; local runs do not retry.
+The UI tests need internet access because they run against a public demo site, so an outage or dropped connection there can fail a test. Browser tests are retried once locally and twice in CI, and a test that needed a retry is reported as flaky. API and database tests are retried only in CI.
 
 ## Reports
 
@@ -139,6 +140,17 @@ npm run test:security:live
 
 `npm run test:security` is the same command. Both fail before opening a browser when the allowlist is empty or the manifest is missing. The manifest rules are unchanged: exact origin allowlisting, no URL credentials, non-destructive POST only when explicitly approved, and no `DELETE`.
 
+Optional checks for a target in the manifest:
+
+- `"securityHeaders": true` reads one ordinary response and reports missing protective headers, disclosed versions, and weak cookies. Missing headers need review; a session cookie without `HttpOnly`, or without `Secure` on HTTPS, is a failure.
+- `accessControl` can be one entry or a list with a different `role` for each. Give an entry with a `storageState` a `signedInSelector` too, so that an expired session is reported for review instead of passing as a correct denial.
+
+During a scan the browser is kept on the allowlist: other requests and WebSockets are blocked, and redirects are checked hop by hop before they are followed. An approved form is submitted once per probe. A `GET` that redirects within the allowlist is requested twice, once to check the chain and once by the browser.
+
+Findings are `PASS`, `FAIL`, or `NEEDS REVIEW`. A run with findings writes `test-results/security-summary.md` and `.json`. A `FAIL` finding in a passing test is a seeded example that the test expects to be detected.
+
+The scan looks for visible signs such as database errors and executed markup. It does not detect blind SQL injection, and it does not replace a penetration test.
+
 Checks that do not touch an external application:
 
 ```bash
@@ -146,7 +158,7 @@ npm run test:security:unit
 npm run test:security:demo
 ```
 
-The unit command uses Node's test runner. The demo serves one loopback page, sends one XSS query probe, and expects the value to be escaped.
+The unit command uses Node's test runner. The demo command serves safe and deliberately vulnerable pages on loopback and confirms that the module reports each one correctly and never leaves the allowlist. `tests/api/access-control.spec.js` adds login and injection checks on the local API, and `tests/db/products.spec.js` sends SQL injection text to the MySQL-backed service.
 
 Payloads live in `utils/security/payloads.js`. Classification lives in `utils/security/securityChecks.js` and is covered by `tests/security/securityChecks.unit.cjs`.
 

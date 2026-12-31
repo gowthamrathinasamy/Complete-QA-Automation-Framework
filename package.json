@@ -13,7 +13,7 @@
     "test:mobile": "playwright test --project=mobile-chrome",
     "report": "playwright show-report",
     "test:security": "node scripts/runSecurityTests.cjs",
-    "test:security:demo": "playwright test tests/security/security-demo.spec.js --project=chromium",
+    "test:security:demo": "playwright test tests/security/security-demo.spec.js tests/security/safeguards.spec.js --project=chromium",
     "test:security:unit": "node --test tests/security/securityChecks.unit.cjs",
     "test:security:live": "node scripts/runSecurityTests.cjs"
   },

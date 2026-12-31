@@ -3,6 +3,13 @@ const path = require("node:path");
 
 const supportedMethods = new Set(["GET", "HEAD", "OPTIONS", "POST"]);
 
+// These describe an effect of the probe, so text that was already there is only worth a review.
+const probeEffects = new Set(["database-error", "stack-trace", "internal-path"]);
+
+function accessControlChecks(target) {
+  return [target.accessControl || []].flat();
+}
+
 function redactSecrets(value) {
   return String(value)
     .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [REDACTED]")
@@ -162,13 +169,22 @@ function validateTargets(targets, allowedOrigins) {
       !target.queryParams?.length &&
       !target.inputs?.length &&
       !hasApiParameters &&
-      !target.accessControl
+      accessControlChecks(target).length === 0 &&
+      !target.securityHeaders
     ) {
       throw new Error(`Security target "${target.name}" does not define any checks to run.`);
     }
 
-    if (target.accessControl) {
-      const expected = target.accessControl.expectedDenied;
+    if (target.securityHeaders !== undefined && typeof target.securityHeaders !== "boolean") {
+      throw new Error(`Target "${target.name}" property "securityHeaders" must be true or false.`);
+    }
+
+    const accessChecks = accessControlChecks(target);
+    if (accessChecks.length > 1 && new Set(accessChecks.map((check) => check.role)).size !== accessChecks.length) {
+      throw new Error(`Every access-control entry on target "${target.name}" needs a different role.`);
+    }
+    for (const accessControl of accessChecks) {
+      const expected = accessControl.expectedDenied;
       if (
         !expected ||
         !(
@@ -181,8 +197,15 @@ function validateTargets(targets, allowedOrigins) {
           `Access-control target "${target.name}" must define an expected denied status, URL pattern, or selector.`,
         );
       }
-      if (target.accessControl.storageState) {
-        const statePath = path.resolve(target.accessControl.storageState);
+      if (expected.urlPattern) {
+        try {
+          new RegExp(expected.urlPattern);
+        } catch {
+          throw new Error(`Access-control target "${target.name}" has an invalid urlPattern.`);
+        }
+      }
+      if (accessControl.storageState) {
+        const statePath = path.resolve(accessControl.storageState);
         if (!fs.existsSync(statePath)) {
           throw new Error(`The configured access-control storage state does not exist.`);
         }
@@ -252,6 +275,7 @@ function analyzeResponse({
   category,
   payload,
   body = "",
+  baselineBody = "",
   status,
   baselineStatus,
   javascriptExecuted = false,
@@ -262,7 +286,7 @@ function analyzeResponse({
     {
       type: "database-error",
       pattern:
-        /\b(SQL syntax|syntax error at or near|ORA-\d{4,5}|SQLSTATE\[[0-9A-Z]+\]|ODBC SQL Server Driver|SQLite\/JDBCDriver|Unclosed quotation mark after the character string)\b/i,
+        /\b(?:SQL syntax|syntax error at or near|unterminated quoted string|ORA-\d{4,5}|SQLITE_ERROR|ER_PARSE_ERROR|ODBC SQL Server Driver|SQLite\/JDBCDriver|Unclosed quotation mark after the character string)\b|\bSQLSTATE\[[0-9A-Z]+\]|\bnear "[^"\n]{0,80}": syntax error/i,
       severity: "High",
     },
     {
@@ -273,7 +297,9 @@ function analyzeResponse({
     },
     {
       type: "internal-path",
-      pattern: /(?:\/(?:var\/www|home|srv|opt|app|etc)\/[\w./-]+|[A-Z]:\\(?:inetpub|webapps|Users)\\[\w.\\-]+)/i,
+      // /app and /home are also common URL paths, so those need a server-side file name.
+      pattern:
+        /(?<![\w.:/-])(?:\/(?:var\/www|srv|opt|etc)\/[\w./-]+|\/(?:app|home)\/[\w./-]+\.(?:(?:php|py|rb|java|jsp|cs|ts|go|sql|log|env|ini|conf|ya?ml|sh)\b|m?js:\d+))|[A-Z]:\\(?:inetpub|webapps|Users)\\[\w.\\-]+/i,
       severity: "Medium",
     },
     {
@@ -285,14 +311,19 @@ function analyzeResponse({
   ];
 
   for (const signature of signatures) {
-    const match = body.match(signature.pattern);
-    if (match) {
-      indicators.push({
-        type: signature.type,
-        severity: signature.severity,
-        evidence: redactSecrets(match[0]).slice(0, 240),
-      });
+    const matches = [...body.matchAll(new RegExp(signature.pattern, "gi"))].map(([text]) => text);
+    if (matches.length === 0) {
+      continue;
     }
+    const caused = probeEffects.has(signature.type)
+      ? matches.find((text) => !baselineBody.includes(text))
+      : matches[0];
+    indicators.push({
+      type: caused ? signature.type : `${signature.type}-before-probe`,
+      severity: caused ? signature.severity : "Low",
+      evidence: redactSecrets(caused || matches[0]).slice(0, 240),
+      review: !caused,
+    });
   }
 
   if (category === "xss" && javascriptExecuted) {
@@ -311,9 +342,12 @@ function analyzeResponse({
 
   let result = "PASS";
   let severity = "Informational";
-  if (indicators.length > 0) {
+  if (indicators.some((indicator) => !indicator.review)) {
     result = "FAIL";
     severity = indicators.some((indicator) => indicator.severity === "High") ? "High" : "Medium";
+  } else if (indicators.length > 0 && !(status >= 500)) {
+    result = "NEEDS REVIEW";
+    severity = "Low";
   } else if (status >= 500) {
     result = "NEEDS REVIEW";
     severity = "Medium";
@@ -352,6 +386,7 @@ function createFinding({
   status,
   baselineStatus,
   body,
+  baselineBody,
   javascriptExecuted,
   unescapedMarkup,
   actualBehavior,
@@ -360,6 +395,7 @@ function createFinding({
     category,
     payload,
     body,
+    baselineBody,
     status,
     baselineStatus,
     javascriptExecuted,
@@ -375,7 +411,67 @@ function createFinding({
   };
 }
 
+// Passive review of one ordinary response. Missing hardening is reported for review; only a
+// session cookie that scripts or plain HTTP can read is treated as a failure.
+function analyzeHeaders({ url, headers }) {
+  const isHttps = new URL(url).protocol === "https:";
+  const valueOf = (name) =>
+    headers
+      .filter((header) => header.name.toLowerCase() === name)
+      .map((header) => header.value)
+      .join(", ");
+  const issues = [];
+  const add = (type, detail, fails = false) => issues.push({ type, detail, fails });
+
+  const policy = valueOf("content-security-policy");
+  if (!policy) {
+    add("missing-header", "Content-Security-Policy is not set.");
+  }
+  if (!/^nosniff$/i.test(valueOf("x-content-type-options"))) {
+    add("missing-header", "X-Content-Type-Options is not nosniff.");
+  }
+  if (!valueOf("x-frame-options") && !/frame-ancestors/i.test(policy)) {
+    add("missing-header", "Neither X-Frame-Options nor frame-ancestors is set.");
+  }
+  if (isHttps && !valueOf("strict-transport-security")) {
+    add("missing-header", "Strict-Transport-Security is not set.");
+  }
+  if (/\d/.test(valueOf("server"))) {
+    add("version-disclosure", `Server: ${valueOf("server")}`);
+  }
+  for (const name of ["x-powered-by", "x-aspnet-version"]) {
+    if (valueOf(name)) {
+      add("version-disclosure", `${name}: ${valueOf(name)}`);
+    }
+  }
+
+  for (const { value } of headers.filter((header) => header.name.toLowerCase() === "set-cookie")) {
+    const [pair, ...attributes] = value.split(";").map((part) => part.trim());
+    const name = pair.split("=")[0];
+    const has = (attribute) => attributes.some((item) => item.toLowerCase().split("=")[0] === attribute);
+    const missing = [!has("httponly") && "HttpOnly", isHttps && !has("secure") && "Secure"].filter(Boolean);
+    const isSession = /sess|sid$|auth|token|jwt/i.test(name) && !/csrf|xsrf/i.test(name);
+    if (missing.length > 0) {
+      add("cookie-attributes", `Cookie "${name}" lacks ${missing.join(" and ")}.`, isSession);
+    }
+    if (!has("samesite")) {
+      add("cookie-attributes", `Cookie "${name}" does not set SameSite.`);
+    }
+  }
+
+  const failed = issues.some((issue) => issue.fails);
+  return {
+    result: failed ? "FAIL" : issues.length > 0 ? "NEEDS REVIEW" : "PASS",
+    severity: failed ? "Medium" : issues.length > 0 ? "Low" : "Informational",
+    evidence: issues.length
+      ? issues.map(({ type, detail }) => ({ type, detail: redactSecrets(detail) }))
+      : [{ type: "headers-inspected", detail: "No configured header or cookie issue was found." }],
+  };
+}
+
 module.exports = {
+  accessControlChecks,
+  analyzeHeaders,
   analyzeResponse,
   createFinding,
   loadSecurityConfig,
