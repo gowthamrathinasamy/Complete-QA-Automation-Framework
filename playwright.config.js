@@ -15,9 +15,11 @@ if (liveSecurityRequested) {
 }
 
 const LIVE_SECURITY_SPEC = "**/security.spec.js";
-// API specs need no browser, so they run once in their own project.
-const API_SPECS = "**/tests/api/**";
-const desktopIgnore = liveSecurityRequested ? [API_SPECS] : [API_SPECS, LIVE_SECURITY_SPEC];
+// API and database specs need no browser, so each runs once in its own project.
+const NON_BROWSER_SPECS = ["**/tests/api/**", "**/tests/db/**"];
+const desktopIgnore = liveSecurityRequested
+  ? NON_BROWSER_SPECS
+  : [...NON_BROWSER_SPECS, LIVE_SECURITY_SPEC];
 
 module.exports = defineConfig({
   testDir: "./tests",
@@ -45,6 +47,10 @@ module.exports = defineConfig({
       testMatch: ["**/tests/api/**/*.spec.js"],
     },
     {
+      name: "db",
+      testMatch: ["**/tests/db/**/*.spec.js"],
+    },
+    {
       name: "chromium",
       testIgnore: desktopIgnore,
       use: { ...devices["Desktop Chrome"] },
@@ -52,7 +58,7 @@ module.exports = defineConfig({
     {
       name: "firefox",
       // Live probes stay on Chromium and WebKit so another browser does not add scan traffic.
-      testIgnore: [API_SPECS, LIVE_SECURITY_SPEC],
+      testIgnore: [...NON_BROWSER_SPECS, LIVE_SECURITY_SPEC],
       use: { ...devices["Desktop Firefox"] },
     },
     {

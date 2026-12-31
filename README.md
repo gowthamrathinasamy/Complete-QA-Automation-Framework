@@ -13,14 +13,15 @@ A fresh clone can install dependencies and run the UI and local security demo wi
 - Session tests for the signed-out route guard and logout
 - API tests for product CRUD, token authentication, roles, orders, search, and paging, with negative and boundary cases
 - Response validation against the API's OpenAPI document with Ajv
+- MySQL tests that compare what an API reports with the stored rows, run in GitHub Actions
 - A cart test that compares the totals on screen with the shop's pricing API
 - Page Objects for login, products, and cart, supplied through shared fixtures
 - Chromium, Firefox, WebKit, and mobile Chrome (Pixel 7 emulation) projects
 - HTML and JUnit reports, with a screenshot, video, trace, and browser error log kept for each failure
 - Security unit tests, a local XSS demo, and a separate live scan command
-- GitHub Actions workflow that runs `npx playwright test` on push and pull request
+- GitHub Actions workflow on push and pull request, with one job for the main suite and one for MySQL
 
-Database checks, Jenkins, Allure, k6, and AI evaluation are not in this repository.
+Jenkins, Allure, k6, and AI evaluation are not in this repository.
 
 ## Setup
 
@@ -86,12 +87,25 @@ The API has a mode with 8 seeded bugs. Use it to confirm that the tests detect r
 API_BUGGY=true npm run test:api
 ```
 
+## Database tests
+
+`services/order-service/` is a small product and order API that stores its data in MySQL. The tests in `tests/db/` call it and then query the database directly. They cover stored values, updates and deletes, joins, rollback of a failed order, simultaneous orders for limited stock, schema constraints, and integrity queries that are themselves checked against deliberately corrupted data.
+
+The `database` job in GitHub Actions runs them against a MySQL 8.4 container. Elsewhere they are skipped, with the reason in the report, unless `DB_HOST` is set:
+
+```bash
+DB_HOST=127.0.0.1 DB_USER=root DB_PASSWORD=your-password npm run test:db
+```
+
+The account must be allowed to create databases. Each worker creates its own database with a random name and drops only that one, so existing databases on the server are not touched. If a run is killed, a database named `qa_framework_test_...` can be left behind.
+
 ## Commands
 
 ```bash
 npm test                      # all projects
 npm run test:ui               # UI specs only
 npm run test:api              # API specs only, runs offline
+npm run test:db               # MySQL specs, skipped unless DB_HOST is set
 npm run test:smoke            # tests tagged @smoke
 npm run test:regression       # tests tagged @regression
 npm run test:mobile           # Pixel 7 emulation
@@ -101,7 +115,7 @@ npm run report                # open the last HTML report
 npx playwright test --project=firefox
 ```
 
-`npm test` runs the API specs once, the UI specs on all four browser projects, and the local security demo on the three desktop browsers. It does not run live security probes, even if `.env` sets `SECURITY_TESTS`.
+`npm test` runs the API specs once, the MySQL specs if a database is configured, the UI specs on all four browser projects, and the local security demo on the three desktop browsers. It does not run live security probes, even if `.env` sets `SECURITY_TESTS`.
 
 The UI tests need internet access because they run against a public demo site, so an outage or dropped connection there can fail a test. CI retries twice; local runs do not retry.
 
@@ -139,15 +153,18 @@ Payloads live in `utils/security/payloads.js`. Classification lives in `utils/se
 ## Layout
 
 ```text
-fixtures/            test.js for UI, apiTest.js for API
+fixtures/            test.js for UI, apiTest.js for API, dbTest.js for MySQL
 tests/ui/            login, session, products, cart
 tests/api/           auth, products, product-search, orders, users, resilience
+tests/db/            products, orders, integrity
 services/practice-api/  bundled API and its launcher
+services/order-service/ MySQL-backed API and its schema
 tests/security/
 pages/               loginPage, productsPage, cartPage
 utils/excelReader.js
 utils/money.js
 utils/api/           API client and OpenAPI contract check
+utils/db/            test database lifecycle and integrity queries
 utils/security/
 config/env.js
 config/securityTargets.example.json

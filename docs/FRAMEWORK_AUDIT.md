@@ -187,3 +187,30 @@ Completed 31 Dec 2026. No database, AI, or k6 work was added.
 - The one-second response check is a coarse guard on a local server, not a performance test.
 - The OpenAPI document comes from the same service it describes, so an incorrect change made to both would not be detected by the schema check alone.
 - The `xlsx` advisory from Phase 2 is still open.
+
+## Phase 4: MySQL integration
+
+Implemented 31 Dec 2026. The database tests run in GitHub Actions only, because the development machine has no MySQL. **They have not yet been executed against MySQL.** This section is to be updated after the first CI run.
+
+### Changes
+
+- `services/order-service/`: a MySQL-backed product and order API written for this project, with its schema. Orders are placed and cancelled in transactions.
+- `utils/db/testDatabase.js`: creates a randomly named database per worker, seeds it before each test, and drops only that database.
+- `utils/db/integrityQueries.js`: order totals, stock accounting, and customer spend.
+- `fixtures/dbTest.js` and `tests/db/`: 21 tests.
+- `playwright.config.js`: new `db` project. `.github/workflows/playwright.yml`: new `database` job with MySQL 8.4.
+- `package.json`: added `test:db`, and `mysql2` as a development dependency. `.env.example`: added the `DB_` settings.
+
+### Checked without MySQL
+
+| Check | Result |
+| --- | --- |
+| No database configured | 21 skipped, with the reason |
+| Database configured but unreachable | Test fails with `ECONNREFUSED`; it is not skipped |
+| SQL statements read by a MySQL-dialect parser | 38 of 38 parsed |
+| Invalid requests to the order service | Rejected with 400 or 422 before any database call |
+
+### Remaining limitations
+
+- The order service was written for these tests. It demonstrates API and database checks, but it is not a third-party system.
+- There is no migration tool; the schema is created from one SQL file.
